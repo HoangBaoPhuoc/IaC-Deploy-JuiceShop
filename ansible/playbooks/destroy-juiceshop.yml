@@ -1,0 +1,24 @@
+---
+- name: Destroy JuiceShop deployment
+  hosts: juiceshop
+  become: yes
+  vars:
+    juiceshop_container_name: "juiceshop"
+
+  tasks:
+    - name: Stop and remove JuiceShop container
+      docker_container:
+        name: "{{ juiceshop_container_name }}"
+        state: absent
+      ignore_errors: yes
+
+    - name: Remove JuiceShop Docker image
+      docker_image:
+        name: bkimminich/juice-shop
+        tag: latest
+        state: absent
+      ignore_errors: yes
+
+    - name: Display cleanup status
+      debug:
+        msg: "JuiceShop container and image have been removed."

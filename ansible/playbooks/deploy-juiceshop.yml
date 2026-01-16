@@ -1,0 +1,110 @@
+---
+- name: Deploy OWASP JuiceShop on Docker
+  hosts: juiceshop
+  become: yes
+  vars:
+    docker_compose_version: "2.24.0"
+    juiceshop_port: 3000
+    juiceshop_container_name: "juiceshop"
+
+  tasks:
+    - name: Wait for system to become reachable
+      wait_for_connection:
+        timeout: 300
+
+    - name: Gather facts
+      setup:
+
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install required packages
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - python3-pip
+        state: present
+
+    - name: Add Docker GPG key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+
+    - name: Add Docker repository
+      apt_repository:
+        repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+
+    - name: Install Docker
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: yes
+
+    - name: Start and enable Docker service
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Add ubuntu user to docker group
+      user:
+        name: ubuntu
+        groups: docker
+        append: yes
+
+    - name: Install Docker SDK for Python
+      pip:
+        name: docker
+        state: present
+
+    - name: Pull JuiceShop Docker image
+      docker_image:
+        name: bkimminich/juice-shop
+        source: pull
+        tag: latest
+
+    - name: Stop existing JuiceShop container if running
+      docker_container:
+        name: "{{ juiceshop_container_name }}"
+        state: absent
+      ignore_errors: yes
+
+    - name: Run JuiceShop container
+      docker_container:
+        name: "{{ juiceshop_container_name }}"
+        image: bkimminich/juice-shop:latest
+        state: started
+        restart_policy: always
+        ports:
+          - "{{ juiceshop_port }}:3000"
+        env:
+          NODE_ENV: "production"
+
+    - name: Wait for JuiceShop to be ready
+      uri:
+        url: "http://localhost:{{ juiceshop_port }}"
+        status_code: 200
+      register: result
+      until: result.status == 200
+      retries: 30
+      delay: 5
+
+    - name: Display JuiceShop status
+      debug:
+        msg: |
+          =====================================================
+          OWASP JuiceShop has been deployed successfully!
+          Access URL: http://{{ ansible_host }}:{{ juiceshop_port }}
+          =====================================================

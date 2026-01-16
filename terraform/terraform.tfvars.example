@@ -1,0 +1,11 @@
+# Copy this file to terraform.tfvars and customize values
+
+instance_name       = "juiceshop-server"
+flavor_name         = "m1.small"
+image_name          = "ubuntu-22.04"
+network_name        = "public1"
+keypair_name        = "juiceshop-key"
+public_key_path     = "~/.ssh/id_rsa.pub"
+security_group_name = "juiceshop-sg"
+floating_ip_pool    = "public"
+use_floating_ip     = false
